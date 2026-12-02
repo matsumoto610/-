@@ -2,8 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>超軽量・歩き回れる3Dの街</title>
+  <title>ビル1つだけの3D世界</title>
   <style>
     body { margin: 0; overflow: hidden; font-family: sans-serif; }
     #info {
@@ -15,98 +14,64 @@
       padding: 10px 15px;
       border-radius: 6px;
       font-size: 14px;
-      pointer-events: none;
     }
   </style>
-  <!-- Three.js本体（最小構成の1ファイルのみ） -->
   <script src="https://cloudflare.com"></script>
 </head>
 <body>
 
   <div id="info">
-    <b>操作方法（超軽量版）:</b><br>
-    ・W / S または ↑ / ↓：前進・後退<br>
-    ・A / D または ← / →：左右に旋回（回転）<br>
-    ・スペースキー：ジャンプ
+    <b>操作方法:</b><br>
+    ・↑ / ↓ または W / S：前進・後退<br>
+    ・← / → または A / D：左右に回転
   </div>
 
   <script>
-    // エラーが起きたら画面に表示する安全装置
-    window.onerror = function(msg) {
-      alert("エラーが発生しました: " + msg);
-    };
-
-    // 1. シーン・空・霧の設定
+    // 1. 空間と空の色
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xa0d8ef);
-    scene.fog = new THREE.Fog(0xa0d8ef, 20, 100);
 
-    // 2. カメラ（人の目線の高さ y=1.7）
+    // 2. カメラ（人の目線の高さ y=1.7、ビルの少し手前に配置）
     const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 500);
     camera.position.set(0, 1.7, 25);
 
-    // 3. レンダラー（影やアンチエイリアスをオフにして最速化）
-    const renderer = new THREE.WebGLRenderer({ antialias: false });
+    // 3. レンダラー
+    const renderer = new THREE.WebGLRenderer();
     renderer.setSize(window.innerWidth, window.innerHeight);
     document.body.appendChild(renderer.domElement);
 
-    // 4. ライト（計算が軽い簡易ライトのみ使用）
+    // 4. ライト
     const light = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
     scene.add(light);
 
     // 5. 地面とグリッド線
-    const groundGeo = new THREE.PlaneGeometry(300, 300);
-    const groundMat = new THREE.MeshBasicMaterial({ color: 0x555555 }); // 陰影計算なしの超軽量マテリアル
-    const ground = new THREE.Mesh(groundGeo, groundMat);
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(200, 200),
+      new THREE.MeshBasicMaterial({ color: 0x555555 })
+    );
     ground.rotation.x = -Math.PI / 2;
     scene.add(ground);
 
-    const gridHelper = new THREE.GridHelper(300, 60, 0x888888, 0x666666);
-    gridHelper.position.y = 0.01;
-    scene.add(gridHelper);
+    const grid = new THREE.GridHelper(200, 40, 0x888888, 0x666666);
+    grid.position.y = 0.01;
+    scene.add(grid);
 
-    // 6. ビルを配置（軽量なマテリアルを共有してメモリ節約）
-    const materials = [
-      new THREE.MeshLambertMaterial({ color: 0x8899a6 }),
-      new THREE.MeshLambertMaterial({ color: 0x66757f }),
-      new THREE.MeshLambertMaterial({ color: 0xccd6dd }),
-      new THREE.MeshLambertMaterial({ color: 0x4a5568 })
-    ];
+    // 6. ビルを1つだけ配置（中央 x=0, z=0）
+    const building = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 25, 8), // 幅8, 高さ25, 奥行き8
+      new THREE.MeshLambertMaterial({ color: 0x718096 })
+    );
+    building.position.set(0, 12.5, 0);
+    scene.add(building);
 
-    for (let i = 0; i < 40; i++) {
-      const width = Math.random() * 5 + 3;
-      const depth = Math.random() * 5 + 3;
-      const height = Math.random() * 25 + 6;
-
-      const x = (Math.random() - 0.5) * 100;
-      const z = (Math.random() - 0.5) * 100;
-
-      if (Math.abs(x) < 6 && Math.abs(z - 25) < 6) continue;
-
-      const geo = new THREE.BoxGeometry(width, height, depth);
-      const mat = materials[i % materials.length];
-      const building = new THREE.Mesh(geo, mat);
-
-      building.position.set(x, height / 2, z);
-      scene.add(building);
-    }
-
-    // 7. キーボード操作（追加ライブラリ不要の自作移動処理）
+    // 7. キーボード操作
     const keys = { w: false, a: false, s: false, d: false };
-    let velocityY = 0;
-    let isGrounded = true;
-
     document.addEventListener('keydown', (e) => {
       if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = true;
       if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = true;
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = true;
       if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = true;
-      if (e.code === 'Space' && isGrounded) {
-        velocityY = 0.25;
-        isGrounded = false;
-      }
     });
-
     document.addEventListener('keyup', (e) => {
       if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = false;
       if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = false;
@@ -114,42 +79,19 @@
       if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = false;
     });
 
-    // 8. リサイズ対応
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    // 9. メインループ
+    // 8. 毎フレームの移動処理
     function animate() {
       requestAnimationFrame(animate);
 
-      const moveSpeed = 0.3;
-      const turnSpeed = 0.03;
-
-      // 左右キーで向いている方向を回転
-      if (keys.a) camera.rotation.y += turnSpeed;
-      if (keys.d) camera.rotation.y -= turnSpeed;
-
-      // 向いている方向へ前進・後退
+      if (keys.a) camera.rotation.y += 0.03;
+      if (keys.d) camera.rotation.y -= 0.03;
       if (keys.w) {
-        camera.position.x -= Math.sin(camera.rotation.y) * moveSpeed;
-        camera.position.z -= Math.cos(camera.rotation.y) * moveSpeed;
+        camera.position.x -= Math.sin(camera.rotation.y) * 0.3;
+        camera.position.z -= Math.cos(camera.rotation.y) * 0.3;
       }
       if (keys.s) {
-        camera.position.x += Math.sin(camera.rotation.y) * moveSpeed;
-        camera.position.z += Math.cos(camera.rotation.y) * moveSpeed;
-      }
-
-      // ジャンプと重力
-      camera.position.y += velocityY;
-      if (camera.position.y > 1.7) {
-        velocityY -= 0.015; // 重力
-      } else {
-        camera.position.y = 1.7;
-        velocityY = 0;
-        isGrounded = true;
+        camera.position.x += Math.sin(camera.rotation.y) * 0.3;
+        camera.position.z += Math.cos(camera.rotation.y) * 0.3;
       }
 
       renderer.render(scene, camera);
