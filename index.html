@@ -2,101 +2,202 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>ビル1つだけの3D世界</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>iPad対応・ビル1つの3D世界</title>
   <style>
-    body { margin: 0; overflow: hidden; font-family: sans-serif; }
-    #info {
-      position: absolute;
-      top: 15px;
-      left: 15px;
-      color: #fff;
-      background: rgba(0, 0, 0, 0.6);
-      padding: 10px 15px;
-      border-radius: 6px;
-      font-size: 14px;
+    body { margin: 0; overflow: hidden; background: #a0d8ef; touch-action: none; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    
+    /* iPad用の画面タッチ操作ボタン */
+    #controls {
+      position: fixed;
+      bottom: 25px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: grid;
+      grid-template-columns: repeat(3, 65px);
+      grid-template-rows: repeat(2, 65px);
+      gap: 10px;
+      user-select: none;
     }
+    .btn {
+      background: rgba(0, 0, 0, 0.5);
+      color: white;
+      font-size: 24px;
+      font-weight: bold;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      border-radius: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .btn:active { background: rgba(255, 255, 255, 0.4); }
+    #up { grid-column: 2; grid-row: 1; }
+    #left { grid-column: 1; grid-row: 2; }
+    #down { grid-column: 2; grid-row: 2; }
+    #right { grid-column: 3; grid-row: 2; }
   </style>
-  <script src="https://cloudflare.com"></script>
 </head>
 <body>
 
-  <div id="info">
-    <b>操作方法:</b><br>
-    ・↑ / ↓ または W / S：前進・後退<br>
-    ・← / → または A / D：左右に回転
+  <canvas id="c"></canvas>
+
+  <!-- 画面タッチで歩ける十字ボタン -->
+  <div id="controls">
+    <div class="btn" id="up">↑</div>
+    <div class="btn" id="left">←</div>
+    <div class="btn" id="down">↓</div>
+    <div class="btn" id="right">→</div>
   </div>
 
   <script>
-    // 1. 空間と空の色
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xa0d8ef);
+    // 外部ライブラリを一切使わず、ブラウザ標準機能だけで3Dを描画する超軽量エンジン
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
 
-    // 2. カメラ（人の目線の高さ y=1.7、ビルの少し手前に配置）
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 500);
-    camera.position.set(0, 1.7, 25);
+    let w, h;
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
 
-    // 3. レンダラー
-    const renderer = new THREE.WebGLRenderer();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
+    // カメラの位置と向き
+    let camX = 0, camY = 1.7, camZ = 25, camYaw = 0;
 
-    // 4. ライト
-    const light = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
-    scene.add(light);
+    // ビル1つ（中心 x=0, z=0, 幅8, 高さ22, 奥行き8）の頂点データ
+    const bw = 4, bh = 22, bd = 4;
+    const vertices = [
+      {x: -bw, y: 0,  z: -bd}, {x: bw, y: 0,  z: -bd},
+      {x: bw,  y: bh, z: -bd}, {x: -bw, y: bh, z: -bd},
+      {x: -bw, y: 0,  z: bd},  {x: bw, y: 0,  z: bd},
+      {x: bw,  y: bh, z: bd},  {x: -bw, y: bh, z: bd}
+    ];
+    // ビルの12本の辺
+    const edges = [
+      [0,1],[1,2],[2,3],[3,0], // 奥の面
+      [4,5],[5,6],[6,7],[7,4], // 手前の面
+      [0,4],[1,5],[2,6],[3,7]  // 繋ぐ柱
+    ];
 
-    // 5. 地面とグリッド線
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(200, 200),
-      new THREE.MeshBasicMaterial({ color: 0x555555 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    scene.add(ground);
+    // 3D座標を2D画面に変換する関数
+    function project(x, y, z) {
+      const dx = x - camX;
+      const dy = y - camY;
+      const dz = z - camZ;
 
-    const grid = new THREE.GridHelper(200, 40, 0x888888, 0x666666);
-    grid.position.y = 0.01;
-    scene.add(grid);
+      // カメラの回転計算
+      const cos = Math.cos(-camYaw);
+      const sin = Math.sin(-camYaw);
+      const rx = dx * cos - dz * sin;
+      const rz = dx * sin + dz * cos;
 
-    // 6. ビルを1つだけ配置（中央 x=0, z=0）
-    const building = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 25, 8), // 幅8, 高さ25, 奥行き8
-      new THREE.MeshLambertMaterial({ color: 0x718096 })
-    );
-    building.position.set(0, 12.5, 0);
-    scene.add(building);
+      if (rz <= 0.1) return null; // カメラの後ろ側は描画しない
+      const fov = 500;
+      return {
+        x: w / 2 + (rx / rz) * fov,
+        y: h / 2 - (dy / rz) * fov,
+        z: rz
+      };
+    }
 
-    // 7. キーボード操作
-    const keys = { w: false, a: false, s: false, d: false };
+    // タッチ＆キーボード入力の管理
+    const input = { up: false, down: false, left: false, right: false };
+
+    function bindBtn(id, key) {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); input[key] = true; });
+      el.addEventListener('touchend', (e) => { e.preventDefault(); input[key] = false; });
+      el.addEventListener('mousedown', () => input[key] = true);
+      el.addEventListener('mouseup', () => input[key] = false);
+      el.addEventListener('mouseleave', () => input[key] = false);
+    }
+    bindBtn('up', 'up');
+    bindBtn('down', 'down');
+    bindBtn('left', 'left');
+    bindBtn('right', 'right');
+
     document.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = true;
-      if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = true;
-      if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = true;
-      if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = true;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') input.up = true;
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') input.down = true;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
     });
     document.addEventListener('keyup', (e) => {
-      if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = false;
-      if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = false;
-      if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = false;
-      if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = false;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') input.up = false;
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') input.down = false;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
     });
 
-    // 8. 毎フレームの移動処理
-    function animate() {
-      requestAnimationFrame(animate);
-
-      if (keys.a) camera.rotation.y += 0.03;
-      if (keys.d) camera.rotation.y -= 0.03;
-      if (keys.w) {
-        camera.position.x -= Math.sin(camera.rotation.y) * 0.3;
-        camera.position.z -= Math.cos(camera.rotation.y) * 0.3;
+    // 毎フレームの描画ループ
+    function loop() {
+      // 移動処理
+      if (input.left) camYaw -= 0.03;
+      if (input.right) camYaw += 0.03;
+      if (input.up) {
+        camX += Math.sin(camYaw) * 0.3;
+        camZ += Math.cos(camYaw) * 0.3;
       }
-      if (keys.s) {
-        camera.position.x += Math.sin(camera.rotation.y) * 0.3;
-        camera.position.z += Math.cos(camera.rotation.y) * 0.3;
+      if (input.down) {
+        camX -= Math.sin(camYaw) * 0.3;
+        camZ -= Math.cos(camYaw) * 0.3;
       }
 
-      renderer.render(scene, camera);
+      // 1. 空と地面の描画
+      ctx.fillStyle = '#a0d8ef'; // 空の色
+      ctx.fillRect(0, 0, w, h / 2);
+      ctx.fillStyle = '#555555'; // 地面の色
+      ctx.fillRect(0, h / 2, w, h / 2);
+
+      // 2. 地面のグリッド線（歩いている感覚を出す）
+      ctx.strokeStyle = '#777777';
+      ctx.lineWidth = 1;
+      for (let i = -50; i <= 50; i += 5) {
+        const p1 = project(i, 0, -50);
+        const p2 = project(i, 0, 50);
+        if (p1 && p2) {
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        }
+        const p3 = project(-50, 0, i);
+        const p4 = project(50, 0, i);
+        if (p3 && p4) {
+          ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.stroke();
+        }
+      }
+
+      // 3. ビルの描画（半透明の壁＋輪郭線）
+      const projected = vertices.map(v => project(v.x, v.y, v.z));
+      
+      // ビルの面を塗りつぶし
+      const faces = [[0,1,2,3], [4,5,6,7], [0,1,5,4], [2,3,7,6], [1,2,6,5], [0,3,7,4]];
+      ctx.fillStyle = 'rgba(113, 128, 150, 0.85)';
+      faces.forEach(f => {
+        if (f.every(idx => projected[idx] !== null)) {
+          ctx.beginPath();
+          ctx.moveTo(projected[f[0]].x, projected[f[0]].y);
+          f.slice(1).forEach(idx => ctx.lineTo(projected[idx].x, projected[idx].y));
+          ctx.closePath();
+          ctx.fill();
+        }
+      });
+
+      // ビルの輪郭線
+      ctx.strokeStyle = '#2d3748';
+      ctx.lineWidth = 2;
+      edges.forEach(([i, j]) => {
+        if (projected[i] && projected[j]) {
+          ctx.beginPath();
+          ctx.moveTo(projected[i].x, projected[i].y);
+          ctx.lineTo(projected[j].x, projected[j].y);
+          ctx.stroke();
+        }
+      });
+
+      requestAnimationFrame(loop);
     }
-    animate();
+    loop();
   </script>
 </body>
 </html>
