@@ -10,8 +10,8 @@
     #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255, 255, 255, 0.85); }
     #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
     #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
-    #hud { position: absolute; top: 15px; left: 15px; color: #fff; background: rgba(0,0,0,0.5); padding: 8px 14px; border-radius: 8px; font-size: 13px; pointer-events: none; z-index: 5; }
-    #error-log { position: absolute; top: 60px; left: 15px; color: #ff6b6b; background: rgba(0,0,0,0.8); padding: 10px; border-radius: 8px; font-size: 12px; display: none; z-index: 20; }
+    #hud { position: absolute; top: 15px; left: 15px; color: #fff; background: rgba(0,0,0,0.6); padding: 8px 14px; border-radius: 8px; font-size: 13px; pointer-events: none; z-index: 5; }
+    #status { position: absolute; top: 55px; left: 15px; color: #ffd166; background: rgba(0,0,0,0.7); padding: 6px 12px; border-radius: 6px; font-size: 12px; z-index: 20; pointer-events: none; }
     #joystick-zone { position: absolute; bottom: 35px; left: 35px; width: 130px; height: 130px; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.35); border-radius: 50%; z-index: 10; }
     #joystick-knob { position: absolute; top: 50%; left: 50%; width: 54px; height: 54px; background: rgba(255,255,255,0.7); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
     #action-buttons { position: absolute; bottom: 35px; right: 35px; display: flex; flex-direction: column; gap: 14px; align-items: flex-end; z-index: 10; }
@@ -26,7 +26,7 @@
 <body>
   <div id="crosshair"></div>
   <div id="hud">左スティック：移動 / 画面スワイプ：視点回転 / 右下ボタン：建築・ジャンプ</div>
-  <div id="error-log"></div>
+  <div id="status">3Dエンジン読込中...</div>
   <div id="joystick-zone"><div id="joystick-knob"></div></div>
   <div id="action-buttons">
     <div class="btn" id="btn-jump">ジャンプ</div>
@@ -35,187 +35,134 @@
       <div class="btn" id="btn-place">配置</div>
     </div>
   </div>
-
+  <script src="https://cloudflare.com"></script>
   <script>
-    window.addEventListener('error', e => {
-      const log = document.getElementById('error-log');
-      log.style.display = 'block';
-      log.textContent = 'エラー: ' + e.message;
+    const statusEl = document.getElementById('status');
+    window.addEventListener('error', e => { statusEl.textContent = 'エラー: ' + e.message; });
+    window.addEventListener('load', () => {
+      if (typeof THREE === 'undefined') { statusEl.textContent = 'エラー: Three.js読込失敗'; return; }
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1a1a2e);
+      scene.fog = new THREE.FogExp2(0x1a1a2e, 0.02);
+
+      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+      camera.position.set(0, 2.5, 10);
+      camera.rotation.order = 'YXZ';
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      document.body.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+      dirLight.position.set(15, 30, 15);
+      scene.add(dirLight);
+
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), new THREE.MeshStandardMaterial({ color: 0x16213e, roughness: 0.8 }));
+      plane.rotation.x = -Math.PI / 2;
+      scene.add(plane, new THREE.GridHelper(150, 75, 0x0f3460, 0x4a69bd));
+
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.2, 0), new THREE.MeshStandardMaterial({ color: 0xe94560, roughness: 0.2 }));
+      crystal.position.set(0, 2.5, 0);
+      scene.add(crystal);
+
+      const targets = [plane], raycaster = new THREE.Raycaster(), size = 2;
+      raycaster.far = 25;
+      const blockGeo = new THREE.BoxGeometry(size, size, size);
+      const guide = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.35, transparent: true }));
+      scene.add(guide);
+
+      const snapPos = (hit, mesh) => mesh.position.copy(hit.point).addScaledVector(hit.face.normal, size / 2).divideScalar(size).floor().multiplyScalar(size).addScalar(size / 2);
+      const getHit = () => { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); return raycaster.intersectObjects(targets, false)[0]; };
+
+      const placeBlock = () => {
+        const hit = getHit();
+        if (!hit) return;
+        const voxel = new THREE.Mesh(blockGeo, new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.2 + 0.5, 0.75, 0.55), roughness: 0.4 }));
+        snapPos(hit, voxel);
+        scene.add(voxel);
+        targets.push(voxel);
+      };
+
+      const removeBlock = () => {
+        const hit = getHit();
+        if (hit && hit.object !== plane) { scene.remove(hit.object); targets.splice(targets.indexOf(hit.object), 1); }
+      };
+
+      const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+      let joyId = null, lookId = null, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
+      const joy = { x: 0, y: 0 };
+
+      const updateJoy = t => {
+        const r = joyZone.getBoundingClientRect(), max = r.width / 2 - 20;
+        let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+        const dist = Math.hypot(dx, dy);
+        if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
+        joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        joy.x = dx / max; joy.y = dy / max;
+      };
+
+      joyZone.addEventListener('touchstart', e => { e.preventDefault(); joyId = e.changedTouches[0].identifier; updateJoy(e.changedTouches[0]); }, { passive: false });
+      joyZone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) updateJoy(t); }, { passive: false });
+      const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joy.x = joy.y = 0; joyKnob.style.transform = 'translate(-50%, -50%)'; } };
+      joyZone.addEventListener('touchend', endJoy);
+      joyZone.addEventListener('touchcancel', endJoy);
+
+      renderer.domElement.addEventListener('touchstart', e => { for (const t of e.changedTouches) if (lookId === null) { lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; } }, { passive: false });
+      renderer.domElement.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) if (t.identifier === lookId) {
+          yaw -= (t.clientX - lastX) * 0.005;
+          pitch = Math.max(-1.52, Math.min(1.52, pitch - (t.clientY - lastY) * 0.005));
+          lastX = t.clientX; lastY = t.clientY;
+          camera.rotation.set(pitch, yaw, 0);
+        }
+      }, { passive: false });
+      const endLook = e => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
+      renderer.domElement.addEventListener('touchend', endLook);
+      renderer.domElement.addEventListener('touchcancel', endLook);
+
+      let canJump = false, velY = 0;
+      const jump = () => { if (canJump) { velY = 16; canJump = false; } };
+      const bindBtn = (id, fn) => { const el = document.getElementById(id); el.addEventListener('touchstart', e => { e.preventDefault(); fn(); }); el.addEventListener('mousedown', fn); };
+      bindBtn('btn-place', placeBlock); bindBtn('btn-remove', removeBlock); bindBtn('btn-jump', jump);
+
+      const keys = {};
+      window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') jump(); });
+      window.addEventListener('keyup', e => { keys[e.code] = false; });
+      window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+      statusEl.style.display = 'none';
+      let prev = performance.now();
+      const fwd = new THREE.Vector3(), right = new THREE.Vector3();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const now = performance.now(), dt = (now - prev) / 1000;
+        prev = now;
+
+        crystal.rotation.y += 0.015;
+        velY -= 39.2 * dt;
+        camera.position.y += velY * dt;
+        if (camera.position.y < 2.5) { velY = 0; camera.position.y = 2.5; canJump = true; }
+
+        const mf = -joy.y + (Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown)));
+        const mr = joy.x + (Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft)));
+        if (mf || mr) {
+          camera.getWorldDirection(fwd).setY(0).normalize();
+          right.crossVectors(fwd, camera.up).normalize();
+          camera.position.addScaledVector(fwd, mf * 12 * dt).addScaledVector(right, mr * 12 * dt);
+        }
+
+        const hit = getHit();
+        guide.visible = !!hit;
+        if (hit) snapPos(hit, guide);
+        renderer.render(scene, camera);
+      }
+      animate();
     });
-  </script>
-
-  <script type="module">
-    import * as THREE from 'https://esm.sh';
-
-    // シーン・カメラ・レンダラー
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1a1a2e);
-    scene.fog = new THREE.FogExp2(0x1a1a2e, 0.02);
-
-    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
-    camera.position.set(0, 2.5, 10);
-    camera.rotation.order = 'YXZ';
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    document.body.appendChild(renderer.domElement);
-
-    // 光源・地面・目印の結晶
-    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
-    dirLight.position.set(15, 30, 15);
-    dirLight.castShadow = true;
-    scene.add(dirLight);
-
-    const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(150, 150),
-      new THREE.MeshStandardMaterial({ color: 0x16213e, roughness: 0.8 })
-    );
-    plane.rotation.x = -Math.PI / 2;
-    plane.receiveShadow = true;
-    scene.add(plane, new THREE.GridHelper(150, 75, 0x0f3460, 0x4a69bd));
-
-    const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(1.2, 0),
-      new THREE.MeshStandardMaterial({ color: 0xe94560, roughness: 0.2 })
-    );
-    crystal.position.set(0, 2.5, 0);
-    scene.add(crystal);
-
-    // ブロック配置・削除
-    const targets = [plane];
-    const raycaster = new THREE.Raycaster();
-    raycaster.far = 25;
-    const size = 2;
-    const blockGeo = new THREE.BoxGeometry(size, size, size);
-    const guide = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.35, transparent: true }));
-    scene.add(guide);
-
-    const snapPos = (hit, mesh) => {
-      mesh.position.copy(hit.point).addScaledVector(hit.face.normal, size / 2);
-      mesh.position.divideScalar(size).floor().multiplyScalar(size).addScalar(size / 2);
-    };
-
-    const getHit = () => {
-      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      return raycaster.intersectObjects(targets, false)[0];
-    };
-
-    const placeBlock = () => {
-      const hit = getHit();
-      if (!hit) return;
-      const voxel = new THREE.Mesh(blockGeo, new THREE.MeshStandardMaterial({
-        color: new THREE.Color().setHSL(Math.random() * 0.2 + 0.5, 0.75, 0.55),
-        roughness: 0.4
-      }));
-      snapPos(hit, voxel);
-      voxel.castShadow = voxel.receiveShadow = true;
-      scene.add(voxel);
-      targets.push(voxel);
-    };
-
-    const removeBlock = () => {
-      const hit = getHit();
-      if (hit && hit.object !== plane) {
-        scene.remove(hit.object);
-        targets.splice(targets.indexOf(hit.object), 1);
-      }
-    };
-
-    // タッチ操作（左スティック＆右画面スワイプ）
-    const joyZone = document.getElementById('joystick-zone');
-    const joyKnob = document.getElementById('joystick-knob');
-    let joyId = null, lookId = null, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
-    const joy = { x: 0, y: 0 };
-
-    const updateJoy = t => {
-      const r = joyZone.getBoundingClientRect();
-      const max = r.width / 2 - 20;
-      let dx = t.clientX - (r.left + r.width / 2);
-      let dy = t.clientY - (r.top + r.height / 2);
-      const dist = Math.hypot(dx, dy);
-      if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
-      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-      joy.x = dx / max;
-      joy.y = dy / max;
-    };
-
-    joyZone.addEventListener('touchstart', e => { e.preventDefault(); joyId = e.changedTouches[0].identifier; updateJoy(e.changedTouches[0]); }, { passive: false });
-    joyZone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) updateJoy(t); }, { passive: false });
-    const endJoy = e => {
-      for (const t of e.changedTouches) if (t.identifier === joyId) {
-        joyId = null; joy.x = joy.y = 0; joyKnob.style.transform = 'translate(-50%, -50%)';
-      }
-    };
-    joyZone.addEventListener('touchend', endJoy);
-    joyZone.addEventListener('touchcancel', endJoy);
-
-    renderer.domElement.addEventListener('touchstart', e => {
-      for (const t of e.changedTouches) if (lookId === null) { lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; }
-    }, { passive: false });
-    renderer.domElement.addEventListener('touchmove', e => {
-      e.preventDefault();
-      for (const t of e.changedTouches) if (t.identifier === lookId) {
-        yaw -= (t.clientX - lastX) * 0.005;
-        pitch = Math.max(-1.52, Math.min(1.52, pitch - (t.clientY - lastY) * 0.005));
-        lastX = t.clientX; lastY = t.clientY;
-        camera.rotation.set(pitch, yaw, 0);
-      }
-    }, { passive: false });
-    const endLook = e => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
-    renderer.domElement.addEventListener('touchend', endLook);
-    renderer.domElement.addEventListener('touchcancel', endLook);
-
-    // ボタン＆キーボード操作
-    let canJump = false, velY = 0;
-    const jump = () => { if (canJump) { velY = 16; canJump = false; } };
-
-    const bindBtn = (id, fn) => {
-      const el = document.getElementById(id);
-      el.addEventListener('touchstart', e => { e.preventDefault(); fn(); });
-      el.addEventListener('mousedown', fn);
-    };
-    bindBtn('btn-place', placeBlock);
-    bindBtn('btn-remove', removeBlock);
-    bindBtn('btn-jump', jump);
-
-    const keys = {};
-    window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') jump(); });
-    window.addEventListener('keyup', e => { keys[e.code] = false; });
-    window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-
-    // メインループ
-    let prev = performance.now();
-    const fwd = new THREE.Vector3(), right = new THREE.Vector3();
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const now = performance.now();
-      const dt = (now - prev) / 1000;
-      prev = now;
-
-      crystal.rotation.y += 0.015;
-      velY -= 39.2 * dt;
-      camera.position.y += velY * dt;
-      if (camera.position.y < 2.5) { velY = 0; camera.position.y = 2.5; canJump = true; }
-
-      const mf = -joy.y + (Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown)));
-      const mr = joy.x + (Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft)));
-      if (mf || mr) {
-        camera.getWorldDirection(fwd).setY(0).normalize();
-        right.crossVectors(fwd, camera.up).normalize();
-        camera.position.addScaledVector(fwd, mf * 12 * dt).addScaledVector(right, mr * 12 * dt);
-      }
-
-      const hit = getHit();
-      guide.visible = !!hit;
-      if (hit) snapPos(hit, guide);
-
-      renderer.render(scene, camera);
-    }
-    animate();
   </script>
 </body>
 </html>
