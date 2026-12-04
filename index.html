@@ -2,40 +2,21 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>3D Build World</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>3D Build World (iPad対応版)</title>
   <style>
     body {
       margin: 0;
       overflow: hidden;
       background-color: #111;
       font-family: sans-serif;
+      /* iPadでのピンチズームや画面バウンス・長押し選択を防止 */
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
-    #blocker {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      background-color: rgba(0, 0, 0, 0.6);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      color: #fff;
-      cursor: pointer;
-      z-index: 10;
-    }
-    #instructions {
-      text-align: center;
-      background: rgba(20, 20, 40, 0.9);
-      padding: 30px 40px;
-      border-radius: 12px;
-      border: 1px solid #0f3460;
-      line-height: 1.8;
-    }
-    #instructions h2 {
-      margin-top: 0;
-      color: #e94560;
-    }
-    /* 画面中央の照準（十字レティクル） */
+
+    /* 画面中央の照準 */
     #crosshair {
       position: absolute;
       top: 50%;
@@ -44,62 +25,122 @@
       height: 16px;
       transform: translate(-50%, -50%);
       pointer-events: none;
+      z-index: 5;
     }
     #crosshair::before, #crosshair::after {
       content: '';
       position: absolute;
       background-color: rgba(255, 255, 255, 0.85);
     }
-    #crosshair::before {
-      top: 7px; left: 0; width: 16px; height: 2px;
-    }
-    #crosshair::after {
-      top: 0; left: 7px; width: 2px; height: 16px;
-    }
-    /* 画面左上の操作ガイド */
+    #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+    #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
+
+    /* 上部ガイド */
     #hud {
       position: absolute;
       top: 15px;
       left: 15px;
       color: #fff;
       background: rgba(0, 0, 0, 0.5);
-      padding: 10px 15px;
+      padding: 8px 14px;
       border-radius: 8px;
-      font-size: 14px;
+      font-size: 13px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* 左下：バーチャルジョイスティック */
+    #joystick-zone {
+      position: absolute;
+      bottom: 35px;
+      left: 35px;
+      width: 130px;
+      height: 130px;
+      background: rgba(255, 255, 255, 0.15);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 50%;
+      z-index: 10;
+    }
+    #joystick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 54px;
+      height: 54px;
+      background: rgba(255, 255, 255, 0.7);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
       pointer-events: none;
     }
+
+    /* 右下：アクションボタン群 */
+    #action-buttons {
+      position: absolute;
+      bottom: 35px;
+      right: 35px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: flex-end;
+      z-index: 10;
+    }
+    .row-buttons {
+      display: flex;
+      gap: 14px;
+    }
+    .btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      color: #fff;
+      font-size: 14px;
+      font-weight: bold;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    .btn:active {
+      transform: scale(0.92);
+    }
+    #btn-place { background: rgba(0, 150, 255, 0.65); }
+    #btn-remove { background: rgba(233, 69, 96, 0.65); }
+    #btn-jump { background: rgba(46, 204, 113, 0.65); }
   </style>
 </head>
 <body>
 
   <div id="crosshair"></div>
   <div id="hud">
-    左クリック：ブロック配置 / 右クリック：ブロック削除 / ESC：ポーズ
+    左スティック：移動 / 画面スワイプ：視点回転 / 右下ボタン：建築・ジャンプ
   </div>
 
-  <div id="blocker">
-    <div id="instructions">
-      <h2>画面をクリックしてスタート</h2>
-      <div><strong>移動：</strong> W / A / S / D キー または 矢印キー</div>
-      <div><strong>ジャンプ：</strong> スペースキー</div>
-      <div><strong>ブロック配置：</strong> 左クリック</div>
-      <div><strong>ブロック削除：</strong> 右クリック</div>
-      <div style="font-size: 0.9em; color: #aaa; margin-top: 10px;">（ESCキーでマウス操作を解除）</div>
+  <!-- 左下：移動スティック -->
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
+
+  <!-- 右下：操作ボタン -->
+  <div id="action-buttons">
+    <div class="btn" id="btn-jump">ジャンプ</div>
+    <div class="row-buttons">
+      <div class="btn" id="btn-remove">削除</div>
+      <div class="btn" id="btn-place">配置</div>
     </div>
   </div>
 
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com",
-        "three/addons/": "https://unpkg.com"
+        "three": "https://unpkg.com"
       }
     }
   </script>
 
   <script type="module">
     import * as THREE from 'three';
-    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
     // 1. シーン・カメラ・レンダラー
     const scene = new THREE.Scene();
@@ -108,31 +149,23 @@
 
     const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.set(0, 2.5, 10);
+    // カメラの回転順序をYXZ（左右首振り→上下見上げ）に設定
+    camera.rotation.order = 'YXZ';
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // iPadの高解像度画面に最適化
     renderer.shadowMap.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    // 2. 一人称視点コントロール
-    const controls = new PointerLockControls(camera, document.body);
-    const blocker = document.getElementById('blocker');
-
-    blocker.addEventListener('click', () => controls.lock());
-    controls.addEventListener('lock', () => blocker.style.display = 'none');
-    controls.addEventListener('unlock', () => blocker.style.display = 'flex');
-    scene.add(controls.getObject());
-
-    // 3. 光源と地面
+    // 2. 光源と地面
     scene.add(new THREE.AmbientLight(0xffffff, 0.5));
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
     dirLight.position.set(15, 30, 15);
     dirLight.castShadow = true;
     scene.add(dirLight);
 
-    // レイキャスト（視線判定）の対象リスト
     const interactableObjects = [];
-
     const plane = new THREE.Mesh(
       new THREE.PlaneGeometry(150, 150),
       new THREE.MeshStandardMaterial({ color: 0x16213e, roughness: 0.8 })
@@ -140,151 +173,234 @@
     plane.rotation.x = -Math.PI / 2;
     plane.receiveShadow = true;
     scene.add(plane);
-    interactableObjects.push(plane); // 地面もクリック対象にする
+    interactableObjects.push(plane);
 
-    // 1マス＝2×2サイズのグリッド線
     scene.add(new THREE.GridHelper(150, 75, 0x0f3460, 0x0f3460));
 
-    // 4. ブロック配置・削除の仕組み（Raycaster & プレビュー枠）
+    // 3. ブロック配置・削除の仕組み
     const raycaster = new THREE.Raycaster();
-    raycaster.far = 25; // ブロックが届く最大距離
-
-    const blockSize = 2; // 1ブロックの大きさ
+    raycaster.far = 25;
+    const blockSize = 2;
     const blockGeo = new THREE.BoxGeometry(blockSize, blockSize, blockSize);
 
-    // 配置予定地を示す半透明のガイドブロック
     const rollOverMesh = new THREE.Mesh(
       blockGeo,
       new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.35, transparent: true })
     );
     scene.add(rollOverMesh);
 
-    // 右クリック時のブラウザメニューを無効化
-    window.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    // マウスクリック時の処理（左：配置 / 右：削除）
-    window.addEventListener('mousedown', (event) => {
-      if (!controls.isLocked) return;
-
-      // 画面中央（0, 0）から視線ビームを飛ばす
+    function placeBlock() {
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
       const intersects = raycaster.intersectObjects(interactableObjects, false);
-
       if (intersects.length > 0) {
         const intersect = intersects[0];
-
-        if (event.button === 0) {
-          // 【左クリック】新しいブロックを配置
-          const voxelMat = new THREE.MeshStandardMaterial({
-            color: new THREE.Color().setHSL(Math.random() * 0.2 + 0.5, 0.75, 0.55),
-            roughness: 0.4
-          });
-          const voxel = new THREE.Mesh(blockGeo, voxelMat);
-
-          // クリックした面の法線（向き）方向に少しずらし、グリッドに吸着させる
-          voxel.position.copy(intersect.point).addScaledVector(intersect.face.normal, blockSize / 2);
-          voxel.position.divideScalar(blockSize).floor().multiplyScalar(blockSize).addScalar(blockSize / 2);
-
-          voxel.castShadow = true;
-          voxel.receiveShadow = true;
-          scene.add(voxel);
-          interactableObjects.push(voxel); // 置いたブロックの上にもさらに積めるように追加
-
-        } else if (event.button === 2) {
-          // 【右クリック】ブロックを削除（地面以外）
-          if (intersect.object !== plane) {
-            scene.remove(intersect.object);
-            const index = interactableObjects.indexOf(intersect.object);
-            if (index > -1) interactableObjects.splice(index, 1);
-          }
-        }
+        const voxelMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color().setHSL(Math.random() * 0.2 + 0.5, 0.75, 0.55),
+          roughness: 0.4
+        });
+        const voxel = new THREE.Mesh(blockGeo, voxelMat);
+        voxel.position.copy(intersect.point).addScaledVector(intersect.face.normal, blockSize / 2);
+        voxel.position.divideScalar(blockSize).floor().multiplyScalar(blockSize).addScalar(blockSize / 2);
+        voxel.castShadow = true;
+        voxel.receiveShadow = true;
+        scene.add(voxel);
+        interactableObjects.push(voxel);
       }
-    });
-
-    // 5. キーボード移動設定
-    let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false, canJump = false;
-    const velocity = new THREE.Vector3();
-    const direction = new THREE.Vector3();
-
-    document.addEventListener('keydown', (e) => {
-      switch (e.code) {
-        case 'ArrowUp': case 'KeyW': moveForward = true; break;
-        case 'ArrowLeft': case 'KeyA': moveLeft = true; break;
-        case 'ArrowDown': case 'KeyS': moveBackward = true; break;
-        case 'ArrowRight': case 'KeyD': moveRight = true; break;
-        case 'Space':
-          if (canJump) velocity.y += 16;
-          canJump = false;
-          break;
-      }
-    });
-
-    document.addEventListener('keyup', (e) => {
-      switch (e.code) {
-        case 'ArrowUp': case 'KeyW': moveForward = false; break;
-        case 'ArrowLeft': case 'KeyA': moveLeft = false; break;
-        case 'ArrowDown': case 'KeyS': moveBackward = false; break;
-        case 'ArrowRight': case 'KeyD': moveRight = false; break;
-      }
-    });
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    // 6. メインループ
-    let prevTime = performance.now();
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const time = performance.now();
-
-      if (controls.isLocked) {
-        const delta = (time - prevTime) / 1000;
-
-        // 移動処理
-        velocity.x -= velocity.x * 10.0 * delta;
-        velocity.z -= velocity.z * 10.0 * delta;
-        velocity.y -= 9.8 * 4.0 * delta;
-
-        direction.z = Number(moveForward) - Number(moveBackward);
-        direction.x = Number(moveRight) - Number(moveLeft);
-        direction.normalize();
-
-        const speed = 60.0;
-        if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
-        if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
-
-        controls.moveRight(-velocity.x * delta);
-        controls.moveForward(-velocity.z * delta);
-        controls.getObject().position.y += (velocity.y * delta);
-
-        if (controls.getObject().position.y < 2.5) {
-          velocity.y = 0;
-          controls.getObject().position.y = 2.5;
-          canJump = true;
-        }
-
-        // 視線の先に配置プレビュー（半透明ブロック）を表示
-        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-        const intersects = raycaster.intersectObjects(interactableObjects, false);
-        if (intersects.length > 0) {
-          const intersect = intersects[0];
-          rollOverMesh.visible = true;
-          rollOverMesh.position.copy(intersect.point).addScaledVector(intersect.face.normal, blockSize / 2);
-          rollOverMesh.position.divideScalar(blockSize).floor().multiplyScalar(blockSize).addScalar(blockSize / 2);
-        } else {
-          rollOverMesh.visible = false;
-        }
-      }
-
-      prevTime = time;
-      renderer.render(scene, camera);
     }
 
-    animate();
-  </script>
-</body>
-</html>
+    function removeBlock() {
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const intersects = raycaster.intersectObjects(interactableObjects, false);
+      if (intersects.length > 0 && intersects[0].object !== plane) {
+        scene.remove(intersects[0].object);
+        const index = interactableObjects.indexOf(intersects[0].object);
+        if (index > -1) interactableObjects.splice(index, 1);
+      }
+    }
+
+    // 4. iPad用マルチタッチ制御（左スティック＆右画面視点スワイプ）
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+    let joyInput = { x: 0, y: 0 };
+
+    let lookTouchId = null;
+    let lastLookX = 0;
+    let lastLookY = 0;
+    let yaw = 0;
+    let pitch = 0;
+
+    // ジョイスティックのタッチ開始
+    joyZone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const touch = e.changedTouches[0];
+      joyTouchId = touch.identifier;
+      updateJoystick(touch);
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (let touch of e.changedTouches) {
+        if (touch.identifier === joyTouchId) {
+          updateJoystick(touch);
+        }
+      }
+    }, { passive: false });
+
+    const resetJoystick = (e) => {
+      for (let touch of e.changedTouches) {
+        if (touch.identifier === joyTouchId) {
+          joyTouchId = null;
+          joyInput = { x: 0, y: 0 };
+          joyKnob.style.transform = `translate(-50%, -50%)`;
+        }
+      }
+    };
+    joyZone.addEventListener('touchend', resetJoystick);
+    joyZone.addEventListener('touchcancel', resetJoystick);
+
+    function updateJoystick(touch) {
+      const rect = joyZone.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const maxRadius = rect.width / 2 - 20;
+
+      let dx = touch.clientX - centerX;
+      let dy = touch.clientY - centerY;
+      const distance = Math.hypot(dx, dy);
+
+      if (distance > maxRadius) {
+        dx = (dx / distance) * maxRadius;
+        dy = (dy / distance) * maxRadius;
+      }
+
+      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joyInput.x = dx / maxRadius;
+      joyInput.y = dy / maxRadius;
+    }
+
+    // 画面スワイプによる視点回転（ボタンやスティック以外の領域）
+    renderer.domElement.addEventListener('touchstart', (e) => {
+      for (let touch of e.changedTouches) {
+        if (lookTouchId === null) {
+          lookTouchId = touch.identifier;
+          lastLookX = touch.clientX;
+          lastLookY = touch.clientY;
+        }
+      }
+    }, { passive: false });
+
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (let touch of e.changedTouches) {
+        if (touch.identifier === lookTouchId) {
+          const deltaX = touch.clientX - lastLookX;
+          const deltaY = touch.clientY - lastLookY;
+          lastLookX = touch.clientX;
+          lastLookY = touch.clientY;
+
+          const sensitivity = 0.005;
+          yaw -= deltaX * sensitivity;
+          pitch -= deltaY * sensitivity;
+          // 真上・真下を向きすぎて首が一回転するのを防止
+          pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch));
+
+          camera.rotation.y = yaw;
+          camera.rotation.x = pitch;
+        }
+      }
+    }, { passive: false });
+
+    const resetLook = (e) => {
+      for (let touch of e.changedTouches) {
+        if (touch.identifier === lookTouchId) {
+          lookTouchId = null;
+        }
+      }
+    };
+    renderer.domElement.addEventListener('touchend', resetLook);
+    renderer.domElement.addEventListener('touchcancel', resetLook);
+
+    // 5. アクションボタン & キーボード併用イベント
+    let canJump = false;
+    const velocity = new THREE.Vector3();
+
+    const triggerJump = () => {
+      if (canJump) {
+        velocity.y += 16;
+        canJump = false;
+      }
+    };
+
+    document.getElementById('btn-place').addEventListener('touchstart', (e) => { e.preventDefault(); placeBlock(); });
+  document.getElementById('btn-remove').addEventListener('touchstart', (e) => { e.preventDefault(); removeBlock(); });
+  document.getElementById('btn-jump').addEventListener('touchstart', (e) => { e.preventDefault(); triggerJump(); });
+  // PCブラウザでのクリック確認用
+  document.getElementById('btn-place').addEventListener('mousedown', placeBlock);
+  document.getElementById('btn-remove').addEventListener('mousedown', removeBlock);
+  document.getElementById('btn-jump').addEventListener('mousedown', triggerJump);
+  // キーボード移動（iPadに外付けキーボードを繋いだ場合も動作）
+  const keys = { w: false, a: false, s: false, d: false };
+  window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = true;
+  if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = true;
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = true;
+  if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = true;
+  if (e.code === 'Space') triggerJump();
+  });
+  window.addEventListener('keyup', (e) => {
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = false;
+  if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = false;
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = false;
+  if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = false;
+  });
+  // 画面回転・リサイズ対応
+  window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  // 6. メインループ
+  let prevTime = performance.now();
+  const forwardVec = new THREE.Vector3();
+  const rightVec = new THREE.Vector3();
+  function animate() {
+  requestAnimationFrame(animate);
+  const time = performance.now();
+  const delta = (time - prevTime) / 1000;
+  prevTime = time;
+  // 重力計算
+  velocity.y -= 9.8 * 4.0 * delta;
+  camera.position.y += velocity.y * delta;
+  if (camera.position.y < 2.5) {
+  velocity.y = 0;
+  camera.position.y = 2.5;
+  canJump = true;
+  }
+  // 移動入力の統合（ジョイスティック ＋ キーボード）
+  let moveForward = -joyInput.y + (Number(keys.w) - Number(keys.s));
+  let moveRight = joyInput.x + (Number(keys.d) - Number(keys.a));
+  if (moveForward !== 0 || moveRight !== 0) {
+  // カメラが向いている水平方向を計算
+  camera.getWorldDirection(forwardVec);
+  forwardVec.y = 0;
+  forwardVec.normalize();
+  rightVec.crossVectors(forwardVec, camera.up).normalize();
+  const moveSpeed = 12.0 * delta;
+  camera.position.addScaledVector(forwardVec, moveForward * moveSpeed);
+  camera.position.addScaledVector(rightVec, moveRight * moveSpeed);
+  }
+  // 配置プレビュー枠の更新
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const intersects = raycaster.intersectObjects(interactableObjects, false);
+  if (intersects.length > 0) {
+  const intersect = intersects[0];
+  rollOverMesh.visible = true;
+  rollOverMesh.position.copy(intersect.point).addScaledVector(intersect.face.normal, blockSize / 2);
+  rollOverMesh.position.divideScalar(blockSize).floor().multiplyScalar(blockSize).addScalar(blockSize / 2);
+  } else {
+  rollOverMesh.visible = false;
+  }
+  renderer.render(scene, camera);
+  }
+  animate();
