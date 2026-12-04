@@ -1,168 +1,272 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>3D Build World</title>
-  <style>
-    body { margin: 0; overflow: hidden; background: #1a1a2e; font-family: sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
-    #crosshair { position: absolute; top: 50%; left: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
-    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255, 255, 255, 0.85); }
-    #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
-    #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
-    #hud { position: absolute; top: 15px; left: 15px; color: #fff; background: rgba(0,0,0,0.6); padding: 8px 14px; border-radius: 8px; font-size: 13px; pointer-events: none; z-index: 5; }
-    #status { position: absolute; top: 55px; left: 15px; color: #ffd166; background: rgba(0,0,0,0.7); padding: 6px 12px; border-radius: 6px; font-size: 12px; z-index: 20; pointer-events: none; }
-    #joystick-zone { position: absolute; bottom: 35px; left: 35px; width: 130px; height: 130px; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.35); border-radius: 50%; z-index: 10; }
-    #joystick-knob { position: absolute; top: 50%; left: 50%; width: 54px; height: 54px; background: rgba(255,255,255,0.7); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
-    #action-buttons { position: absolute; bottom: 35px; right: 35px; display: flex; flex-direction: column; gap: 14px; align-items: flex-end; z-index: 10; }
-    .row-buttons { display: flex; gap: 14px; }
-    .btn { width: 72px; height: 72px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); color: #fff; font-size: 14px; font-weight: bold; display: flex; justify-content: center; align-items: center; cursor: pointer; }
-    .btn:active { transform: scale(0.92); }
-    #btn-place { background: rgba(0, 150, 255, 0.65); }
-    #btn-remove { background: rgba(233, 69, 96, 0.65); }
-    #btn-jump { background: rgba(46, 204, 113, 0.65); }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>エレベーター脱出ホラー</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body { margin: 0; background: #050505; color: #ddd; font-family: "Hiragino Mincho ProN", serif; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+  #game { position: relative; width: 100%; max-width: 800px; height: 100vh; max-height: 600px; background: #141418; border: 2px solid #2a2a32; overflow: hidden; }
+  .scene { position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center; align-items: center; }
+  .scene.active { display: flex; }
+
+  .wall { position: relative; width: 100%; height: 100%; background: radial-gradient(circle at center, #25252e 0%, #0d0d12 100%); display: flex; justify-content: center; align-items: center; gap: 40px; }
+  .wall::after { content: ""; position: absolute; bottom: 0; width: 100%; height: 22%; background: #09090c; border-top: 2px solid #1f1f26; pointer-events: none; }
+
+  .obj { position: relative; z-index: 2; cursor: pointer; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform 0.15s; text-align: center; }
+  .obj:active { transform: scale(0.96); }
+  .elevator { width: 180px; height: 280px; background: #2c303a; border: 6px solid #181a20; box-shadow: inset 0 0 20px #000; }
+  .elevator::before { content: ""; position: absolute; width: 2px; height: 100%; background: #111; }
+  .door { width: 150px; height: 270px; background: #3b281e; border: 5px solid #22150e; box-shadow: 0 0 15px rgba(0,0,0,0.8); }
+  .knob { position: absolute; right: 15px; top: 50%; width: 14px; height: 14px; background: #a88f59; border-radius: 50%; }
+  .tansu { width: 160px; height: 210px; background: #4a2e1b; border: 4px solid #29180d; display: grid; grid-template-rows: repeat(3, 1fr); gap: 4px; padding: 6px; }
+  .drawer { background: #3a2314; border: 1px solid #1f1209; display: flex; justify-content: center; align-items: center; font-size: 12px; color: #8c6b53; }
+  .plant { width: 70px; height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+  .leaves { width: 70px; height: 90px; background: #1e3f20; border-radius: 50% 50% 10% 10%; }
+  .pot { width: 45px; height: 50px; background: #6e352c; border-radius: 4px 4px 10px 10px; }
+  .desk { width: 220px; height: 130px; background: #362922; border-top: 8px solid #4d3b31; margin-top: 80px; }
+  .pc { position: absolute; top: -65px; width: 80px; height: 55px; background: #111; border: 4px solid #444; color: #3f3; font-size: 10px; display: flex; align-items: center; justify-content: center; font-family: monospace; }
+  .clock { width: 80px; height: 80px; border-radius: 50%; background: #d8d4c5; border: 5px solid #2b2118; color: #111; font-weight: bold; display: flex; align-items: center; justify-content: center; margin-bottom: 120px; }
+  .shelf { width: 150px; height: 220px; background: #332419; border: 4px solid #1c130d; display: flex; flex-direction: column; justify-content: space-around; padding: 8px; }
+  .shelf-row { height: 25%; border-bottom: 4px solid #1c130d; display: flex; align-items: flex-end; gap: 6px; padding-left: 8px; }
+  .book { width: 14px; height: 35px; background: #592626; }
+
+  .nav-btn { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.6); color: #fff; border: 1px solid #555; padding: 18px 14px; font-size: 20px; cursor: pointer; z-index: 10; border-radius: 6px; }
+  #prev-btn { left: 10px; }
+  #next-btn { right: 10px; }
+  #wall-name { position: absolute; top: 12px; left: 15px; font-size: 13px; color: #888; z-index: 10; }
+  #item-box { position: absolute; top: 12px; right: 15px; background: rgba(0,0,0,0.7); border: 1px solid #555; padding: 6px 12px; font-size: 13px; z-index: 10; display: none; color: #ffd166; }
+  #msg-box { position: absolute; bottom: 15px; left: 5%; width: 90%; min-height: 75px; background: rgba(5, 5, 8, 0.9); border: 1px solid #444; padding: 14px 18px; font-size: 16px; line-height: 1.5; z-index: 20; border-radius: 6px; cursor: pointer; }
+
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-8px, 6px); }
+    40% { transform: translate(8px, -6px); }
+    60% { transform: translate(-6px, -4px); }
+    80% { transform: translate(6px, 4px); }
+  }
+  .shaking { animation: shake 0.15s infinite; }
+  #blackout { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.8s; z-index: 30; }
+</style>
 </head>
 <body>
-  <div id="crosshair"></div>
-  <div id="hud">左スティック：移動 / 画面スワイプ：視点回転 / 右下ボタン：建築・ジャンプ</div>
-  <div id="status">3Dエンジン読込中...</div>
-  <div id="joystick-zone"><div id="joystick-knob"></div></div>
-  <div id="action-buttons">
-    <div class="btn" id="btn-jump">ジャンプ</div>
-    <div class="row-buttons">
-      <div class="btn" id="btn-remove">削除</div>
-      <div class="btn" id="btn-place">配置</div>
+<div id="game">
+  <div id="blackout"></div>
+  <div id="item-box">所持品：古びた鍵</div>
+
+  <div id="scene-start" class="scene active">
+    <div class="wall">
+      <div class="obj elevator" onclick="rideElevator()">
+        <span style="background:rgba(0,0,0,0.6); padding:4px 8px; font-size:13px;">エレベーター</span>
+      </div>
     </div>
   </div>
-  <script src="https://cloudflare.com"></script>
-  <script>
-    const statusEl = document.getElementById('status');
-    window.addEventListener('error', e => { statusEl.textContent = 'エラー: ' + e.message; });
-    window.addEventListener('load', () => {
-      if (typeof THREE === 'undefined') { statusEl.textContent = 'エラー: Three.js読込失敗'; return; }
 
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x1a1a2e);
-      scene.fog = new THREE.FogExp2(0x1a1a2e, 0.02);
+  <div id="scene-elev" class="scene">
+    <div class="wall" style="background:#1c1e24;">
+      <div style="border:2px solid #444; padding:20px 40px; text-align:center;">
+        <div id="floor-num" style="font-size:36px; color:#e63946; font-family:monospace;">B1</div>
+        <p style="font-size:14px; color:#aaa;">下降中…</p>
+      </div>
+    </div>
+  </div>
 
-      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
-      camera.position.set(0, 2.5, 10);
-      camera.rotation.order = 'YXZ';
+  <div id="scene-room" class="scene">
+    <div id="wall-name">正面：古びたドア</div>
+    <button id="prev-btn" class="nav-btn" onclick="turn(-1)">◀</button>
+    <button id="next-btn" class="nav-btn" onclick="turn(1)">▶</button>
 
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(innerWidth, innerHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-      document.body.appendChild(renderer.domElement);
+    <div class="wall room-wall" data-name="正面：古びたドア">
+      <div class="obj door" onclick="checkDoor()">
+        <div class="knob"></div>
+        <span style="font-size:13px; color:#cbb8a9;">出口のドア</span>
+      </div>
+    </div>
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-      dirLight.position.set(15, 30, 15);
-      scene.add(dirLight);
+    <div class="wall room-wall" data-name="右壁：タンスと観葉植物" style="display:none;">
+      <div class="obj tansu" onclick="checkTansu()">
+        <div class="drawer">一段目</div>
+        <div class="drawer">二段目</div>
+        <div class="drawer">三段目</div>
+      </div>
+      <div class="obj plant" onclick="showMsg('枯れかけた観葉植物だ。土が乾いている。')">
+        <div class="leaves"></div>
+        <div class="pot"></div>
+      </div>
+    </div>
 
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), new THREE.MeshStandardMaterial({ color: 0x16213e, roughness: 0.8 }));
-      plane.rotation.x = -Math.PI / 2;
-      scene.add(plane, new THREE.GridHelper(150, 75, 0x0f3460, 0x4a69bd));
+    <div class="wall room-wall" data-name="背面：パソコンのある机" style="display:none;">
+      <div class="obj desk" onclick="showMsg('画面はノイズが走っていて何も映らない。電源も落ちない。')">
+        <div class="pc">NO SIGNAL</div>
+      </div>
+    </div>
 
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.2, 0), new THREE.MeshStandardMaterial({ color: 0xe94560, roughness: 0.2 }));
-      crystal.position.set(0, 2.5, 0);
-      scene.add(crystal);
+    <div class="wall room-wall" data-name="左壁：時計と棚" style="display:none;">
+      <div class="obj clock" onclick="showMsg('針が止まっている。時刻は 04:44 を指している。')">04:44</div>
+      <div class="obj shelf" onclick="checkShelf()">
+        <div class="shelf-row"><div class="book"></div><div class="book" style="background:#264653;"></div></div>
+        <div class="shelf-row"><div class="book" style="background:#3d348b;"></div></div>
+        <div class="shelf-row"></div>
+      </div>
+    </div>
+  </div>
 
-      const targets = [plane], raycaster = new THREE.Raycaster(), size = 2;
-      raycaster.far = 25;
-      const blockGeo = new THREE.BoxGeometry(size, size, size);
-      const guide = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.35, transparent: true }));
-      scene.add(guide);
+  <div id="scene-clear" class="scene" style="background:#000;">
+    <h2 style="color:#fff; letter-spacing:4px;">脱出成功</h2>
+    <p style="color:#aaa; font-size:15px; text-align:center; line-height:1.8;">鍵を開け、不気味な部屋から抜け出した。<br>背後でドアが勝手に閉まる音がした……。</p>
+    <button onclick="location.reload()" style="margin-top:20px; padding:10px 24px; background:#222; color:#fff; border:1px solid #666; border-radius:4px;">最初から遊ぶ</button>
+  </div>
 
-      const snapPos = (hit, mesh) => mesh.position.copy(hit.point).addScaledVector(hit.face.normal, size / 2).divideScalar(size).floor().multiplyScalar(size).addScalar(size / 2);
-      const getHit = () => { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); return raycaster.intersectObjects(targets, false)[0]; };
+  <div id="msg-box">薄暗い部屋にエレベーターがある。他にできることはなさそうだ。</div>
+</div>
+<script>
+  let audioCtx;
+  function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
 
-      const placeBlock = () => {
-        const hit = getHit();
-        if (!hit) return;
-        const voxel = new THREE.Mesh(blockGeo, new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.2 + 0.5, 0.75, 0.55), roughness: 0.4 }));
-        snapPos(hit, voxel);
-        scene.add(voxel);
-        targets.push(voxel);
-      };
+  function playRustleSound() {
+    initAudio();
+    const duration = 1.2;
+    const bufferSize = audioCtx.sampleRate * duration;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      const env = Math.sin(i * 0.002) > 0.3 ? 0.08 : 0.01;
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1800;
+    noise.connect(filter);
+    filter.connect(audioCtx.destination);
+    noise.start();
+  }
 
-      const removeBlock = () => {
-        const hit = getHit();
-        if (hit && hit.object !== plane) { scene.remove(hit.object); targets.splice(targets.indexOf(hit.object), 1); }
-      };
+  function playCrashSound() {
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(28, audioCtx.currentTime + 0.8);
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.8);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.8);
+  }
 
-      const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
-      let joyId = null, lookId = null, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
-      const joy = { x: 0, y: 0 };
+  let currentWall = 0;
+  let heardSound = false;
+  let tansuChecked = false;
+  let hasKey = false;
+  let isTransitioning = false;
 
-      const updateJoy = t => {
-        const r = joyZone.getBoundingClientRect(), max = r.width / 2 - 20;
-        let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
-        const dist = Math.hypot(dx, dy);
-        if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
-        joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-        joy.x = dx / max; joy.y = dy / max;
-      };
+  const walls = document.querySelectorAll('.room-wall');
+  const msgBox = document.getElementById('msg-box');
+  const blackout = document.getElementById('blackout');
 
-      joyZone.addEventListener('touchstart', e => { e.preventDefault(); joyId = e.changedTouches[0].identifier; updateJoy(e.changedTouches[0]); }, { passive: false });
-      joyZone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) updateJoy(t); }, { passive: false });
-      const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joy.x = joy.y = 0; joyKnob.style.transform = 'translate(-50%, -50%)'; } };
-      joyZone.addEventListener('touchend', endJoy);
-      joyZone.addEventListener('touchcancel', endJoy);
+  function showMsg(text) {
+    msgBox.textContent = text;
+  }
 
-      renderer.domElement.addEventListener('touchstart', e => { for (const t of e.changedTouches) if (lookId === null) { lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; } }, { passive: false });
-      renderer.domElement.addEventListener('touchmove', e => {
-        e.preventDefault();
-        for (const t of e.changedTouches) if (t.identifier === lookId) {
-          yaw -= (t.clientX - lastX) * 0.005;
-          pitch = Math.max(-1.52, Math.min(1.52, pitch - (t.clientY - lastY) * 0.005));
-          lastX = t.clientX; lastY = t.clientY;
-          camera.rotation.set(pitch, yaw, 0);
-        }
-      }, { passive: false });
-      const endLook = e => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
-      renderer.domElement.addEventListener('touchend', endLook);
-      renderer.domElement.addEventListener('touchcancel', endLook);
+  function switchScene(id) {
+    document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
 
-      let canJump = false, velY = 0;
-      const jump = () => { if (canJump) { velY = 16; canJump = false; } };
-      const bindBtn = (id, fn) => { const el = document.getElementById(id); el.addEventListener('touchstart', e => { e.preventDefault(); fn(); }); el.addEventListener('mousedown', fn); };
-      bindBtn('btn-place', placeBlock); bindBtn('btn-remove', removeBlock); bindBtn('btn-jump', jump);
+  function rideElevator() {
+    if (isTransitioning) return;
+    isTransitioning = true;
+    initAudio();
+    switchScene('scene-elev');
+    showMsg('エレベーターに乗り込んだ。ゆっくりと下降していく……。');
 
-      const keys = {};
-      window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') jump(); });
-      window.addEventListener('keyup', e => { keys[e.code] = false; });
-      window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+    setTimeout(() => {
+      document.getElementById('game').classList.add('shaking');
+      document.getElementById('floor-num').textContent = 'ERR';
+      showMsg('ガタン！！ ワイヤーが切れた！ エレベーターが急落下する！！');
+      playCrashSound();
+    }, 1800);
 
-      statusEl.style.display = 'none';
-      let prev = performance.now();
-      const fwd = new THREE.Vector3(), right = new THREE.Vector3();
+    setTimeout(() => {
+      blackout.style.opacity = '1';
+    }, 3000);
 
-      function animate() {
-        requestAnimationFrame(animate);
-        const now = performance.now(), dt = (now - prev) / 1000;
-        prev = now;
+    setTimeout(() => {
+      document.getElementById('game').classList.remove('shaking');
+      switchScene('scene-room');
+      blackout.style.opacity = '0';
+      isTransitioning = false;
+      showMsg('気がつくと見知らぬ薄暗い部屋にいた。正面にドアがある。');
+      startHorrorTimer();
+    }, 4500);
+  }
 
-        crystal.rotation.y += 0.015;
-        velY -= 39.2 * dt;
-        camera.position.y += velY * dt;
-        if (camera.position.y < 2.5) { velY = 0; camera.position.y = 2.5; canJump = true; }
+  function startHorrorTimer() {
+    setTimeout(() => {
+      heardSound = true;
+      playRustleSound();
+      showMsg('……どこからか小さく「カサカサ…」と何かが這うような音が聞こえた。');
+    }, 10000);
+  }
 
-        const mf = -joy.y + (Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown)));
-        const mr = joy.x + (Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft)));
-        if (mf || mr) {
-          camera.getWorldDirection(fwd).setY(0).normalize();
-          right.crossVectors(fwd, camera.up).normalize();
-          camera.position.addScaledVector(fwd, mf * 12 * dt).addScaledVector(right, mr * 12 * dt);
-        }
+  function turn(dir) {
+    walls[currentWall].style.display = 'none';
+    currentWall = (currentWall + dir + walls.length) % walls.length;
+    walls[currentWall].style.display = 'flex';
+    document.getElementById('wall-name').textContent = walls[currentWall].dataset.name;
+  }
 
-        const hit = getHit();
-        guide.visible = !!hit;
-        if (hit) snapPos(hit, guide);
-        renderer.render(scene, camera);
-      }
-      animate();
-    });
-  </script>
+  function checkDoor() {
+    if (hasKey) {
+      blackout.style.opacity = '1';
+      setTimeout(() => {
+        switchScene('scene-clear');
+        msgBox.style.display = 'none';
+        document.getElementById('item-box').style.display = 'none';
+        blackout.style.opacity = '0';
+      }, 1000);
+    } else {
+      showMsg('ドアには鍵がかかっている。びくともしない。');
+    }
+  }
+
+  function checkTansu() {
+    if (!heardSound) {
+      showMsg('古いタンスだ。引き出しは固く閉ざされている。');
+      return;
+    }
+    if (!tansuChecked) {
+      tansuChecked = true;
+      showMsg('タンスの引き出しを開けた！ 中は空っぽだが、奥で何かが動いた気配がした。左の棚の方から物音がする……。');
+    } else {
+      showMsg('タンスの中はもう空っぽだ。');
+    }
+  }
+
+  function checkShelf() {
+    if (!heardSound) {
+      showMsg('ホコリをかぶった棚だ。特に目ぼしいものはない。');
+      return;
+    }
+    if (!tansuChecked) {
+      showMsg('棚の奥に何か引っかかっている気がするが、暗くてよく見えない。先に別の場所を調べよう。');
+      return;
+    }
+    if (!hasKey) {
+      hasKey = true;
+      document.getElementById('item-box').style.display = 'block';
+      showMsg('棚の本の隙間から「古びた鍵」を見つけた！ これであのドアが開くはずだ。');
+    } else {
+      showMsg('棚にはもう何もない。');
+    }
+  }
+</script>
 </body>
 </html>
