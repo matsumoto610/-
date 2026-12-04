@@ -3,133 +3,31 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>3D Build World (iPad対応版)</title>
+  <title>3D Build World</title>
   <style>
-    body {
-      margin: 0;
-      overflow: hidden;
-      background-color: #1a1a2e;
-      font-family: sans-serif;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    #crosshair {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 16px;
-      height: 16px;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-      z-index: 5;
-    }
-    #crosshair::before, #crosshair::after {
-      content: '';
-      position: absolute;
-      background-color: rgba(255, 255, 255, 0.85);
-    }
+    body { margin: 0; overflow: hidden; background: #1a1a2e; font-family: sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
+    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255, 255, 255, 0.85); }
     #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
     #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
-
-    #hud {
-      position: absolute;
-      top: 15px;
-      left: 15px;
-      color: #fff;
-      background: rgba(0, 0, 0, 0.5);
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      pointer-events: none;
-      z-index: 5;
-    }
-
-    #error-log {
-      position: absolute;
-      top: 60px;
-      left: 15px;
-      color: #ff6b6b;
-      background: rgba(0, 0, 0, 0.8);
-      padding: 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      display: none;
-      z-index: 20;
-      max-width: 80%;
-    }
-
-    #joystick-zone {
-      position: absolute;
-      bottom: 35px;
-      left: 35px;
-      width: 130px;
-      height: 130px;
-      background: rgba(255, 255, 255, 0.15);
-      border: 2px solid rgba(255, 255, 255, 0.35);
-      border-radius: 50%;
-      z-index: 10;
-    }
-    #joystick-knob {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 54px;
-      height: 54px;
-      background: rgba(255, 255, 255, 0.7);
-      border-radius: 50%;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-    }
-
-    #action-buttons {
-      position: absolute;
-      bottom: 35px;
-      right: 35px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      align-items: flex-end;
-      z-index: 10;
-    }
-    .row-buttons {
-      display: flex;
-      gap: 14px;
-    }
-    .btn {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.4);
-      color: #fff;
-      font-size: 14px;
-      font-weight: bold;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      cursor: pointer;
-    }
-    .btn:active {
-      transform: scale(0.92);
-    }
+    #hud { position: absolute; top: 15px; left: 15px; color: #fff; background: rgba(0,0,0,0.5); padding: 8px 14px; border-radius: 8px; font-size: 13px; pointer-events: none; z-index: 5; }
+    #error-log { position: absolute; top: 60px; left: 15px; color: #ff6b6b; background: rgba(0,0,0,0.8); padding: 10px; border-radius: 8px; font-size: 12px; display: none; z-index: 20; }
+    #joystick-zone { position: absolute; bottom: 35px; left: 35px; width: 130px; height: 130px; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.35); border-radius: 50%; z-index: 10; }
+    #joystick-knob { position: absolute; top: 50%; left: 50%; width: 54px; height: 54px; background: rgba(255,255,255,0.7); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+    #action-buttons { position: absolute; bottom: 35px; right: 35px; display: flex; flex-direction: column; gap: 14px; align-items: flex-end; z-index: 10; }
+    .row-buttons { display: flex; gap: 14px; }
+    .btn { width: 72px; height: 72px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); color: #fff; font-size: 14px; font-weight: bold; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+    .btn:active { transform: scale(0.92); }
     #btn-place { background: rgba(0, 150, 255, 0.65); }
     #btn-remove { background: rgba(233, 69, 96, 0.65); }
     #btn-jump { background: rgba(46, 204, 113, 0.65); }
   </style>
 </head>
 <body>
-
   <div id="crosshair"></div>
-  <div id="hud">
-    左スティック：移動 / 画面スワイプ：視点回転 / 右下ボタン：建築・ジャンプ
-  </div>
+  <div id="hud">左スティック：移動 / 画面スワイプ：視点回転 / 右下ボタン：建築・ジャンプ</div>
   <div id="error-log"></div>
-
-  <div id="joystick-zone">
-    <div id="joystick-knob"></div>
-  </div>
-
+  <div id="joystick-zone"><div id="joystick-knob"></div></div>
   <div id="action-buttons">
     <div class="btn" id="btn-jump">ジャンプ</div>
     <div class="row-buttons">
@@ -138,54 +36,47 @@
     </div>
   </div>
 
-  <!-- エラー検知用スクリプト -->
   <script>
-    window.addEventListener('error', (e) => {
+    window.addEventListener('error', e => {
       const log = document.getElementById('error-log');
       log.style.display = 'block';
       log.textContent = 'エラー: ' + e.message;
     });
   </script>
 
-  <!-- importmapを使わず直接URLからThree.jsを読み込む -->
   <script type="module">
     import * as THREE from 'https://esm.sh';
 
-    // 1. シーン・カメラ・レンダラー
+    // シーン・カメラ・レンダラー
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a1a2e);
     scene.fog = new THREE.FogExp2(0x1a1a2e, 0.02);
 
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
     camera.position.set(0, 2.5, 10);
     camera.rotation.order = 'YXZ';
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    // 2. 光源と地面
+    // 光源・地面・目印の結晶
     scene.add(new THREE.AmbientLight(0xffffff, 0.6));
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
     dirLight.position.set(15, 30, 15);
     dirLight.castShadow = true;
     scene.add(dirLight);
 
-    const interactableObjects = [];
     const plane = new THREE.Mesh(
       new THREE.PlaneGeometry(150, 150),
       new THREE.MeshStandardMaterial({ color: 0x16213e, roughness: 0.8 })
     );
     plane.rotation.x = -Math.PI / 2;
     plane.receiveShadow = true;
-    scene.add(plane);
-    interactableObjects.push(plane);
+    scene.add(plane, new THREE.GridHelper(150, 75, 0x0f3460, 0x4a69bd));
 
-    scene.add(new THREE.GridHelper(150, 75, 0x0f3460, 0x4a69bd));
-
-    // 目印として中央に赤い結晶を1つ配置
     const crystal = new THREE.Mesh(
       new THREE.OctahedronGeometry(1.2, 0),
       new THREE.MeshStandardMaterial({ color: 0xe94560, roughness: 0.2 })
@@ -193,216 +84,138 @@
     crystal.position.set(0, 2.5, 0);
     scene.add(crystal);
 
-    // 3. ブロック配置・削除
+    // ブロック配置・削除
+    const targets = [plane];
     const raycaster = new THREE.Raycaster();
     raycaster.far = 25;
-    const blockSize = 2;
-    const blockGeo = new THREE.BoxGeometry(blockSize, blockSize, blockSize);
+    const size = 2;
+    const blockGeo = new THREE.BoxGeometry(size, size, size);
+    const guide = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.35, transparent: true }));
+    scene.add(guide);
 
-    const rollOverMesh = new THREE.Mesh(
-      blockGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.35, transparent: true })
-    );
-    scene.add(rollOverMesh);
+    const snapPos = (hit, mesh) => {
+      mesh.position.copy(hit.point).addScaledVector(hit.face.normal, size / 2);
+      mesh.position.divideScalar(size).floor().multiplyScalar(size).addScalar(size / 2);
+    };
 
-    function placeBlock() {
+    const getHit = () => {
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      const intersects = raycaster.intersectObjects(interactableObjects, false);
-      if (intersects.length > 0) {
-        const intersect = intersects[0];
-        const voxelMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color().setHSL(Math.random() * 0.2 + 0.5, 0.75, 0.55),
-          roughness: 0.4
-        });
-        const voxel = new THREE.Mesh(blockGeo, voxelMat);
-        voxel.position.copy(intersect.point).addScaledVector(intersect.face.normal, blockSize / 2);
-        voxel.position.divideScalar(blockSize).floor().multiplyScalar(blockSize).addScalar(blockSize / 2);
-        voxel.castShadow = true;
-        voxel.receiveShadow = true;
-        scene.add(voxel);
-        interactableObjects.push(voxel);
-      }
-    }
+      return raycaster.intersectObjects(targets, false)[0];
+    };
 
-    function removeBlock() {
-      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      const intersects = raycaster.intersectObjects(interactableObjects, false);
-      if (intersects.length > 0 && intersects[0].object !== plane) {
-        scene.remove(intersects[0].object);
-        const index = interactableObjects.indexOf(intersects[0].object);
-        if (index > -1) interactableObjects.splice(index, 1);
-      }
-    }
+    const placeBlock = () => {
+      const hit = getHit();
+      if (!hit) return;
+      const voxel = new THREE.Mesh(blockGeo, new THREE.MeshStandardMaterial({
+        color: new THREE.Color().setHSL(Math.random() * 0.2 + 0.5, 0.75, 0.55),
+        roughness: 0.4
+      }));
+      snapPos(hit, voxel);
+      voxel.castShadow = voxel.receiveShadow = true;
+      scene.add(voxel);
+      targets.push(voxel);
+    };
 
-    // 4. タッチ操作
+    const removeBlock = () => {
+      const hit = getHit();
+      if (hit && hit.object !== plane) {
+        scene.remove(hit.object);
+        targets.splice(targets.indexOf(hit.object), 1);
+      }
+    };
+
+    // タッチ操作（左スティック＆右画面スワイプ）
     const joyZone = document.getElementById('joystick-zone');
     const joyKnob = document.getElementById('joystick-knob');
-    let joyTouchId = null;
-    let joyInput = { x: 0, y: 0 };
+    let joyId = null, lookId = null, lastX = 0, lastY = 0, yaw = 0, pitch = 0;
+    const joy = { x: 0, y: 0 };
 
-    let lookTouchId = null;
-    let lastLookX = 0;
-    let lastLookY = 0;
-    let yaw = 0;
-    let pitch = 0;
-
-    joyZone.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      const touch = e.changedTouches[0];
-      joyTouchId = touch.identifier;
-      updateJoystick(touch);
-    }, { passive: false });
-
-    joyZone.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      for (let touch of e.changedTouches) {
-        if (touch.identifier === joyTouchId) updateJoystick(touch);
-      }
-    }, { passive: false });
-
-    const resetJoystick = (e) => {
-      for (let touch of e.changedTouches) {
-        if (touch.identifier === joyTouchId) {
-          joyTouchId = null;
-          joyInput = { x: 0, y: 0 };
-          joyKnob.style.transform = `translate(-50%, -50%)`;
-        }
-      }
-    };
-    joyZone.addEventListener('touchend', resetJoystick);
-    joyZone.addEventListener('touchcancel', resetJoystick);
-
-    function updateJoystick(touch) {
-      const rect = joyZone.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      const maxRadius = rect.width / 2 - 20;
-
-      let dx = touch.clientX - centerX;
-      let dy = touch.clientY - centerY;
-      const distance = Math.hypot(dx, dy);
-
-      if (distance > maxRadius) {
-        dx = (dx / distance) * maxRadius;
-        dy = (dy / distance) * maxRadius;
-      }
-
+    const updateJoy = t => {
+      const r = joyZone.getBoundingClientRect();
+      const max = r.width / 2 - 20;
+      let dx = t.clientX - (r.left + r.width / 2);
+      let dy = t.clientY - (r.top + r.height / 2);
+      const dist = Math.hypot(dx, dy);
+      if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
       joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-      joyInput.x = dx / maxRadius;
-      joyInput.y = dy / maxRadius;
-    }
+      joy.x = dx / max;
+      joy.y = dy / max;
+    };
 
-    renderer.domElement.addEventListener('touchstart', (e) => {
-      for (let touch of e.changedTouches) {
-        if (lookTouchId === null) {
-          lookTouchId = touch.identifier;
-          lastLookX = touch.clientX;
-          lastLookY = touch.clientY;
-        }
-      }
-    }, { passive: false });
-
-    renderer.domElement.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      for (let touch of e.changedTouches) {
-        if (touch.identifier === lookTouchId) {
-          const deltaX = touch.clientX - lastLookX;
-          const deltaY = touch.clientY - lastLookY;
-          lastLookX = touch.clientX;
-          lastLookY = touch.clientY;
-
-          const sensitivity = 0.005;
-          yaw -= deltaX * sensitivity;
-          pitch -= deltaY * sensitivity;
-          pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch));
-
-          camera.rotation.y = yaw;
-          camera.rotation.x = pitch;
-        }
-      }
-    }, { passive: false });
-
-    const resetLook = (e) => {
-      for (let touch of e.changedTouches) {
-        if (touch.identifier === lookTouchId) lookTouchId = null;
+    joyZone.addEventListener('touchstart', e => { e.preventDefault(); joyId = e.changedTouches[0].identifier; updateJoy(e.changedTouches[0]); }, { passive: false });
+    joyZone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) updateJoy(t); }, { passive: false });
+    const endJoy = e => {
+      for (const t of e.changedTouches) if (t.identifier === joyId) {
+        joyId = null; joy.x = joy.y = 0; joyKnob.style.transform = 'translate(-50%, -50%)';
       }
     };
-    renderer.domElement.addEventListener('touchend', resetLook);
-    renderer.domElement.addEventListener('touchcancel', resetLook);
+    joyZone.addEventListener('touchend', endJoy);
+    joyZone.addEventListener('touchcancel', endJoy);
 
-    // 5. ボタン・キーボード操作
-    let canJump = false;
-    const velocity = new THREE.Vector3();
+    renderer.domElement.addEventListener('touchstart', e => {
+      for (const t of e.changedTouches) if (lookId === null) { lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; }
+    }, { passive: false });
+    renderer.domElement.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) if (t.identifier === lookId) {
+        yaw -= (t.clientX - lastX) * 0.005;
+        pitch = Math.max(-1.52, Math.min(1.52, pitch - (t.clientY - lastY) * 0.005));
+        lastX = t.clientX; lastY = t.clientY;
+        camera.rotation.set(pitch, yaw, 0);
+      }
+    }, { passive: false });
+    const endLook = e => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
+    renderer.domElement.addEventListener('touchend', endLook);
+    renderer.domElement.addEventListener('touchcancel', endLook);
 
-    const triggerJump = () => {
-      if (canJump) {
-velocity.y += 16;
-canJump = false;
-}
-};
-document.getElementById('btn-place').addEventListener('touchstart', (e) => { e.preventDefault(); placeBlock(); });
-document.getElementById('btn-remove').addEventListener('touchstart', (e) => { e.preventDefault(); removeBlock(); });
-document.getElementById('btn-jump').addEventListener('touchstart', (e) => { e.preventDefault(); triggerJump(); });
-document.getElementById('btn-place').addEventListener('mousedown', placeBlock);
-document.getElementById('btn-remove').addEventListener('mousedown', removeBlock);
-document.getElementById('btn-jump').addEventListener('mousedown', triggerJump);
-const keys = { w: false, a: false, s: false, d: false };
-window.addEventListener('keydown', (e) => {
-if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = true;
-if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = true;
-if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = true;
-if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = true;
-if (e.code === 'Space') triggerJump();
-});
-window.addEventListener('keyup', (e) => {
-if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = false;
-if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = false;
-if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = false;
-if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = false;
-});
-window.addEventListener('resize', () => {
-camera.aspect = window.innerWidth / window.innerHeight;
-camera.updateProjectionMatrix();
-renderer.setSize(window.innerWidth, window.innerHeight);
-});
-// 6. メインループ
-let prevTime = performance.now();
-const forwardVec = new THREE.Vector3();
-const rightVec = new THREE.Vector3();
-function animate() {
-requestAnimationFrame(animate);
-const time = performance.now();
-const delta = (time - prevTime) / 1000;
-prevTime = time;
-crystal.rotation.y += 0.015;
-velocity.y -= 9.8 * 4.0 * delta;
-camera.position.y += velocity.y * delta;
-if (camera.position.y < 2.5) {
-velocity.y = 0;
-camera.position.y = 2.5;
-canJump = true;
-}
-let moveForward = -joyInput.y + (Number(keys.w) - Number(keys.s));
-let moveRight = joyInput.x + (Number(keys.d) - Number(keys.a));
-if (moveForward !== 0 || moveRight !== 0) {
-camera.getWorldDirection(forwardVec);
-forwardVec.y = 0;
-forwardVec.normalize();
-rightVec.crossVectors(forwardVec, camera.up).normalize();
-const moveSpeed = 12.0 * delta;
-camera.position.addScaledVector(forwardVec, moveForward * moveSpeed);
-camera.position.addScaledVector(rightVec, moveRight * moveSpeed);
-}
-raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-const intersects = raycaster.intersectObjects(interactableObjects, false);
-if (intersects.length > 0) {
-const intersect = intersects[0];
-rollOverMesh.visible = true;
-rollOverMesh.position.copy(intersect.point).addScaledVector(intersect.face.normal, blockSize / 2);
-rollOverMesh.position.divideScalar(blockSize).floor().multiplyScalar(blockSize).addScalar(blockSize / 2);
-} else {
-rollOverMesh.visible = false;
-}
-renderer.render(scene, camera);
-}
-animate();
+    // ボタン＆キーボード操作
+    let canJump = false, velY = 0;
+    const jump = () => { if (canJump) { velY = 16; canJump = false; } };
+
+    const bindBtn = (id, fn) => {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', e => { e.preventDefault(); fn(); });
+      el.addEventListener('mousedown', fn);
+    };
+    bindBtn('btn-place', placeBlock);
+    bindBtn('btn-remove', removeBlock);
+    bindBtn('btn-jump', jump);
+
+    const keys = {};
+    window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') jump(); });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+    window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+    // メインループ
+    let prev = performance.now();
+    const fwd = new THREE.Vector3(), right = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = (now - prev) / 1000;
+      prev = now;
+
+      crystal.rotation.y += 0.015;
+      velY -= 39.2 * dt;
+      camera.position.y += velY * dt;
+      if (camera.position.y < 2.5) { velY = 0; camera.position.y = 2.5; canJump = true; }
+
+      const mf = -joy.y + (Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown)));
+      const mr = joy.x + (Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft)));
+      if (mf || mr) {
+        camera.getWorldDirection(fwd).setY(0).normalize();
+        right.crossVectors(fwd, camera.up).normalize();
+        camera.position.addScaledVector(fwd, mf * 12 * dt).addScaledVector(right, mr * 12 * dt);
+      }
+
+      const hit = getHit();
+      guide.visible = !!hit;
+      if (hit) snapPos(hit, guide);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
