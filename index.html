@@ -2,202 +2,142 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>iPad対応・ビル1つの3D世界</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D World</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #a0d8ef; touch-action: none; }
-    canvas { display: block; width: 100vw; height: 100vh; }
-    
-    /* iPad用の画面タッチ操作ボタン */
-    #controls {
-      position: fixed;
-      bottom: 25px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: grid;
-      grid-template-columns: repeat(3, 65px);
-      grid-template-rows: repeat(2, 65px);
-      gap: 10px;
-      user-select: none;
+    body {
+      margin: 0;
+      overflow: hidden; /* スクロールバーを消す */
+      background-color: #111;
     }
-    .btn {
+    #info {
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      color: #fff;
+      font-family: sans-serif;
       background: rgba(0, 0, 0, 0.5);
-      color: white;
-      font-size: 24px;
-      font-weight: bold;
-      border: 2px solid rgba(255, 255, 255, 0.4);
-      border-radius: 12px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      padding: 10px 15px;
+      border-radius: 8px;
+      pointer-events: none; /* マウス操作の邪魔をしない */
     }
-    .btn:active { background: rgba(255, 255, 255, 0.4); }
-    #up { grid-column: 2; grid-row: 1; }
-    #left { grid-column: 1; grid-row: 2; }
-    #down { grid-column: 2; grid-row: 2; }
-    #right { grid-column: 3; grid-row: 2; }
   </style>
 </head>
 <body>
 
-  <canvas id="c"></canvas>
-
-  <!-- 画面タッチで歩ける十字ボタン -->
-  <div id="controls">
-    <div class="btn" id="up">↑</div>
-    <div class="btn" id="left">←</div>
-    <div class="btn" id="down">↓</div>
-    <div class="btn" id="right">→</div>
+  <div id="info">
+    <strong>3D World</strong><br>
+    左ドラッグ：視点回転 / ホイール：ズーム / 右ドラッグ：平行移動
   </div>
 
-  <script>
-    // 外部ライブラリを一切使わず、ブラウザ標準機能だけで3Dを描画する超軽量エンジン
-    const canvas = document.getElementById('c');
-    const ctx = canvas.getContext('2d');
-
-    let w, h;
-    function resize() {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
+  <!-- Three.js と カメラ操作用ライブラリ（OrbitControls）の読み込み -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
+      }
     }
-    window.addEventListener('resize', resize);
-    resize();
+  </script>
 
-    // カメラの位置と向き
-    let camX = 0, camY = 1.7, camZ = 25, camYaw = 0;
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    // ビル1つ（中心 x=0, z=0, 幅8, 高さ22, 奥行き8）の頂点データ
-    const bw = 4, bh = 22, bd = 4;
-    const vertices = [
-      {x: -bw, y: 0,  z: -bd}, {x: bw, y: 0,  z: -bd},
-      {x: bw,  y: bh, z: -bd}, {x: -bw, y: bh, z: -bd},
-      {x: -bw, y: 0,  z: bd},  {x: bw, y: 0,  z: bd},
-      {x: bw,  y: bh, z: bd},  {x: -bw, y: bh, z: bd}
-    ];
-    // ビルの12本の辺
-    const edges = [
-      [0,1],[1,2],[2,3],[3,0], // 奥の面
-      [4,5],[5,6],[6,7],[7,4], // 手前の面
-      [0,4],[1,5],[2,6],[3,7]  // 繋ぐ柱
-    ];
+    // 1. シーン（3D空間）の作成
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a1a2e); // 夜空のような背景色
+    scene.fog = new THREE.FogExp2(0x1a1a2e, 0.03); // 奥行きを出す霧
 
-    // 3D座標を2D画面に変換する関数
-    function project(x, y, z) {
-      const dx = x - camX;
-      const dy = y - camY;
-      const dz = z - camZ;
+    // 2. カメラ（視点）の作成
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 5, 12);
 
-      // カメラの回転計算
-      const cos = Math.cos(-camYaw);
-      const sin = Math.sin(-camYaw);
-      const rx = dx * cos - dz * sin;
-      const rz = dx * sin + dz * cos;
+    // 3. レンダラー（描画エンジン）の作成
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true; // 影を有効化
+    document.body.appendChild(renderer.domElement);
 
-      if (rz <= 0.1) return null; // カメラの後ろ側は描画しない
-      const fov = 500;
-      return {
-        x: w / 2 + (rx / rz) * fov,
-        y: h / 2 - (dy / rz) * fov,
-        z: rz
-      };
-    }
+    // 4. マウスで視点を動かせるようにする
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; // 滑らかな動きにする
 
-    // タッチ＆キーボード入力の管理
-    const input = { up: false, down: false, left: false, right: false };
+    // 5. 光源（ライト）の設置
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4); // 全体を照らす光
+    scene.add(ambientLight);
 
-    function bindBtn(id, key) {
-      const el = document.getElementById(id);
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); input[key] = true; });
-      el.addEventListener('touchend', (e) => { e.preventDefault(); input[key] = false; });
-      el.addEventListener('mousedown', () => input[key] = true);
-      el.addEventListener('mouseup', () => input[key] = false);
-      el.addEventListener('mouseleave', () => input[key] = false);
-    }
-    bindBtn('up', 'up');
-    bindBtn('down', 'down');
-    bindBtn('left', 'left');
-    bindBtn('right', 'right');
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5); // 太陽光のような強い光
+    dirLight.position.set(10, 20, 10);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
 
-    document.addEventListener('keydown', (e) => {
-      if (e.code === 'ArrowUp' || e.code === 'KeyW') input.up = true;
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') input.down = true;
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+    // 6. 地面（グリッドと床）の作成
+    const planeGeometry = new THREE.PlaneGeometry(100, 100);
+    const planeMaterial = new THREE.MeshStandardMaterial({ color: 0x16213e, roughness: 0.8 });
+    const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+    plane.rotation.x = -Math.PI / 2;
+    plane.receiveShadow = true;
+    scene.add(plane);
+
+    const gridHelper = new THREE.GridHelper(100, 50, 0x0f3460, 0x0f3460);
+    scene.add(gridHelper);
+
+    // 7. 3Dオブジェクトの配置
+    // 中央で回転する光の結晶（正八面体）
+    const crystalGeo = new THREE.OctahedronGeometry(1.5, 0);
+    const crystalMat = new THREE.MeshStandardMaterial({ 
+      color: 0xe94560, 
+      roughness: 0.2, 
+      metalness: 0.5 
     });
-    document.addEventListener('keyup', (e) => {
-      if (e.code === 'ArrowUp' || e.code === 'KeyW') input.up = false;
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') input.down = false;
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
-    });
+    const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+    crystal.position.y = 2.5;
+    crystal.castShadow = true;
+    scene.add(crystal);
 
-    // 毎フレームの描画ループ
-    function loop() {
-      // 移動処理
-      if (input.left) camYaw -= 0.03;
-      if (input.right) camYaw += 0.03;
-      if (input.up) {
-        camX += Math.sin(camYaw) * 0.3;
-        camZ += Math.cos(camYaw) * 0.3;
-      }
-      if (input.down) {
-        camX -= Math.sin(camYaw) * 0.3;
-        camZ -= Math.cos(camYaw) * 0.3;
-      }
-
-      // 1. 空と地面の描画
-      ctx.fillStyle = '#a0d8ef'; // 空の色
-      ctx.fillRect(0, 0, w, h / 2);
-      ctx.fillStyle = '#555555'; // 地面の色
-      ctx.fillRect(0, h / 2, w, h / 2);
-
-      // 2. 地面のグリッド線（歩いている感覚を出す）
-      ctx.strokeStyle = '#777777';
-      ctx.lineWidth = 1;
-      for (let i = -50; i <= 50; i += 5) {
-        const p1 = project(i, 0, -50);
-        const p2 = project(i, 0, 50);
-        if (p1 && p2) {
-          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-        }
-        const p3 = project(-50, 0, i);
-        const p4 = project(50, 0, i);
-        if (p3 && p4) {
-          ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.stroke();
-        }
-      }
-
-      // 3. ビルの描画（半透明の壁＋輪郭線）
-      const projected = vertices.map(v => project(v.x, v.y, v.z));
+    // 周りにランダムな柱（ビル群のような立方体）を配置
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < 40; i++) {
+      const boxMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color().setHSL(Math.random() * 0.2 + 0.5, 0.7, 0.5)
+      });
+      const box = new THREE.Mesh(boxGeo, boxMat);
       
-      // ビルの面を塗りつぶし
-      const faces = [[0,1,2,3], [4,5,6,7], [0,1,5,4], [2,3,7,6], [1,2,6,5], [0,3,7,4]];
-      ctx.fillStyle = 'rgba(113, 128, 150, 0.85)';
-      faces.forEach(f => {
-        if (f.every(idx => projected[idx] !== null)) {
-          ctx.beginPath();
-          ctx.moveTo(projected[f[0]].x, projected[f[0]].y);
-          f.slice(1).forEach(idx => ctx.lineTo(projected[idx].x, projected[idx].y));
-          ctx.closePath();
-          ctx.fill();
-        }
-      });
+      // 中央付近を避けてランダム配置
+      let x = (Math.random() - 0.5) * 40;
+      let z = (Math.random() - 0.5) * 40;
+      if (Math.abs(x) < 4 && Math.abs(z) < 4) x += 6;
 
-      // ビルの輪郭線
-      ctx.strokeStyle = '#2d3748';
-      ctx.lineWidth = 2;
-      edges.forEach(([i, j]) => {
-        if (projected[i] && projected[j]) {
-          ctx.beginPath();
-          ctx.moveTo(projected[i].x, projected[i].y);
-          ctx.lineTo(projected[j].x, projected[j].y);
-          ctx.stroke();
-        }
-      });
-
-      requestAnimationFrame(loop);
+      const height = Math.random() * 6 + 1;
+      box.scale.set(Math.random() * 1.5 + 0.5, height, Math.random() * 1.5 + 0.5);
+      box.position.set(x, height / 2, z);
+      box.castShadow = true;
+      box.receiveShadow = true;
+      scene.add(box);
     }
-    loop();
+
+    // 8. 画面サイズ変更への対応
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // 9. アニメーションループ（毎フレーム実行）
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // 結晶を回転・上下に浮遊させる
+      crystal.rotation.y += 0.015;
+      crystal.rotation.x += 0.005;
+      crystal.position.y = 2.5 + Math.sin(Date.now() * 0.003) * 0.3;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
   </script>
 </body>
 </html>
