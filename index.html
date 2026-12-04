@@ -161,10 +161,10 @@
     osc.stop(audioCtx.currentTime + 0.8);
   }
 
+  // 進行ステップ管理
+  // 0:初期, 1:10秒経過(カサカサ音), 2:タンス1回目開放, 3:15秒待機完了, 4:タンス2回目開放, 5:鍵取得
+  let step = 0;
   let currentWall = 0;
-  let heardSound = false;
-  let tansuChecked = false;
-  let hasKey = false;
   let isTransitioning = false;
 
   const walls = document.querySelectorAll('.room-wall');
@@ -194,9 +194,7 @@
       playCrashSound();
     }, 1800);
 
-    setTimeout(() => {
-      blackout.style.opacity = '1';
-    }, 3000);
+    setTimeout(() => { blackout.style.opacity = '1'; }, 3000);
 
     setTimeout(() => {
       document.getElementById('game').classList.remove('shaking');
@@ -204,16 +202,16 @@
       blackout.style.opacity = '0';
       isTransitioning = false;
       showMsg('気がつくと見知らぬ薄暗い部屋にいた。正面にドアがある。');
-      startHorrorTimer();
+      
+      // 部屋に着いてから10秒後にカサカサ音
+      setTimeout(() => {
+        if (step === 0) {
+          step = 1;
+          playRustleSound();
+          showMsg('……どこからか小さく「カサカサ…」と音が聞こえた。');
+        }
+      }, 10000);
     }, 4500);
-  }
-
-  function startHorrorTimer() {
-    setTimeout(() => {
-      heardSound = true;
-      playRustleSound();
-      showMsg('……どこからか小さく「カサカサ…」と何かが這うような音が聞こえた。');
-    }, 10000);
   }
 
   function turn(dir) {
@@ -224,7 +222,7 @@
   }
 
   function checkDoor() {
-    if (hasKey) {
+    if (step === 5) {
       blackout.style.opacity = '1';
       setTimeout(() => {
         switchScene('scene-clear');
@@ -238,33 +236,34 @@
   }
 
   function checkTansu() {
-    if (!heardSound) {
+    if (step < 1) {
       showMsg('古いタンスだ。引き出しは固く閉ざされている。');
-      return;
-    }
-    if (!tansuChecked) {
-      tansuChecked = true;
-      showMsg('タンスの引き出しを開けた！ 中は空っぽだが、奥で何かが動いた気配がした。左の棚の方から物音がする……。');
+    } else if (step === 1) {
+      step = 2;
+      showMsg('タンスの引き出しを開けた。中には何もない……。');
+      // 1回目のタンス開放から15秒待機で次の段階へ
+      setTimeout(() => {
+        if (step === 2) step = 3;
+      }, 15000);
+    } else if (step === 2) {
+      showMsg('タンスの引き出しを開けた。やはり何もない。');
+    } else if (step === 3) {
+      step = 4;
+      showMsg('もう一度タンスの引き出しを開けた。奥の板が少しずれている。');
     } else {
-      showMsg('タンスの中はもう空っぽだ。');
+      showMsg('タンスの中は空っぽだ。');
     }
   }
 
   function checkShelf() {
-    if (!heardSound) {
-      showMsg('ホコリをかぶった棚だ。特に目ぼしいものはない。');
-      return;
-    }
-    if (!tansuChecked) {
-      showMsg('棚の奥に何か引っかかっている気がするが、暗くてよく見えない。先に別の場所を調べよう。');
-      return;
-    }
-    if (!hasKey) {
-      hasKey = true;
+    if (step === 4) {
+      step = 5;
       document.getElementById('item-box').style.display = 'block';
-      showMsg('棚の本の隙間から「古びた鍵」を見つけた！ これであのドアが開くはずだ。');
-    } else {
+      showMsg('棚の本の隙間から「古びた鍵」を見つけた！');
+    } else if (step === 5) {
       showMsg('棚にはもう何もない。');
+    } else {
+      showMsg('ホコリをかぶった棚だ。特に目ぼしいものはない。');
     }
   }
 </script>
